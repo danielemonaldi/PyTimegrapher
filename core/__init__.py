@@ -1,0 +1,1 @@
+"""Core domain models, interfaces, and horological calculation engines."""

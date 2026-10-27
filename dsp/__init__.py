@@ -1,0 +1,1 @@
+"""Digital Signal Processing (DSP) modules for acoustic filtering and impulse detection."""
