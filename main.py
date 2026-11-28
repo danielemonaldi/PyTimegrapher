@@ -1,6 +1,7 @@
 """Application entry point wiring Audio, DSP, Horology Core, and PyTimegrapher UI via Dependency Injection."""
 
 import sys
+import threading
 from PyQt5 import QtWidgets
 
 from audio.streamer import SoundDeviceAudioStreamer
@@ -24,12 +25,24 @@ class TimegrapherCoordinator:
         self._detector = detector
         self._engine = engine
         self._bridge = bridge
+        self._lock = threading.Lock()
+        self._epoch: int = 0
 
     def on_audio_chunk(self, chunk: AudioChunk) -> None:
-        beat_events = self._detector.process_chunk(chunk)
-        for event in beat_events:
-            metrics = self._engine.register_beat(event)
-            self._bridge.beat_detected.emit(event, metrics)
+        with self._lock:
+            current_epoch = self._epoch
+            beat_events = self._detector.process_chunk(chunk)
+            for event in beat_events:
+                metrics = self._engine.register_beat(event)
+                self._bridge.beat_detected.emit(event, metrics, current_epoch)
+
+    def request_reset(self) -> int:
+        """Thread-safe reset of DSP and Horology states. Returns the new epoch ID."""
+        with self._lock:
+            self._epoch += 1
+            self._detector.reset()
+            self._engine.reset()
+            return self._epoch
 
 
 def main() -> int:
@@ -63,8 +76,8 @@ def main() -> int:
         ui_cfg=ui_cfg,
         horology_cfg=horology_cfg,
         horology_engine=horology_engine,
-        beat_detector=beat_detector,
         telemetry_bridge=telemetry_bridge,
+        on_reset=coordinator.request_reset,
     )
     window.show()
 

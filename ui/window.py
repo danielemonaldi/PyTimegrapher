@@ -1,19 +1,20 @@
 """PyQt5 + PyQtGraph visual interface for PyTimegrapher."""
 
 from collections import deque
-from typing import Deque, Optional
+from typing import Callable, Deque, Optional
 import numpy as np
-from PyQt5 import QtCore, QtGui, QtWidgets
+from PyQt5 import QtCore, QtWidgets
 import pyqtgraph as pg
 
 from config import HorologyConfig, UIConfig
-from core.interfaces import IBeatDetector, IHorologyEngine
+from core.interfaces import IHorologyEngine
 from core.models import EscapementBeatEvent, TimegrapherMetrics
 
 
 class TelemetryBridge(QtCore.QObject):
     """Thread-safe Qt signal bridge transferring DSP worker outputs to the GUI thread."""
-    beat_detected = QtCore.pyqtSignal(object, object)  # (EscapementBeatEvent, TimegrapherMetrics)
+
+    beat_detected = QtCore.pyqtSignal(object, object, int)  # (event, metrics, epoch)
 
 
 class TimegrapherMainWindow(QtWidgets.QMainWindow):
@@ -24,15 +25,25 @@ class TimegrapherMainWindow(QtWidgets.QMainWindow):
         ui_cfg: UIConfig,
         horology_cfg: HorologyConfig,
         horology_engine: IHorologyEngine,
-        beat_detector: IBeatDetector,
         telemetry_bridge: TelemetryBridge,
+        on_reset: Callable[[], int],
     ) -> None:
+        """Initializes the PyTimegrapher UI.
+
+        Args:
+            ui_cfg: UI styling and geometry configuration.
+            horology_cfg: Horological configuration constants.
+            horology_engine: Injected horological business logic engine.
+            telemetry_bridge: Qt signal bridge for thread-safe UI updates.
+            on_reset: Thread-safe reset callback returning the new active epoch ID.
+        """
         super().__init__()
         self._ui_cfg = ui_cfg
         self._horology_cfg = horology_cfg
         self._engine = horology_engine
-        self._detector = beat_detector
         self._bridge = telemetry_bridge
+        self._on_reset_callback = on_reset
+        self._active_epoch: int = 0
 
         self._even_x: Deque[float] = deque(maxlen=ui_cfg.max_tape_points)
         self._even_y: Deque[float] = deque(maxlen=ui_cfg.max_tape_points)
@@ -233,10 +244,14 @@ class TimegrapherMainWindow(QtWidgets.QMainWindow):
         self._spin_lift.valueChanged.connect(self._on_lift_angle_changed)
         self._btn_clear.clicked.connect(self._on_clear_clicked)
 
-    @QtCore.pyqtSlot(object, object)
+    @QtCore.pyqtSlot(object, object, int)
     def _on_beat_detected(
-        self, event: EscapementBeatEvent, metrics: TimegrapherMetrics
+        self, event: EscapementBeatEvent, metrics: TimegrapherMetrics, epoch: int
     ) -> None:
+        # Discard stale queued beats emitted before the latest reset
+        if epoch != self._active_epoch:
+            return
+
         if metrics.rate_s_per_day is not None:
             sign = "+" if metrics.rate_s_per_day >= 0 else ""
             self._lbl_rate.setText(f"Rate: {sign}{metrics.rate_s_per_day:.0f} s/d")
@@ -289,25 +304,32 @@ class TimegrapherMainWindow(QtWidgets.QMainWindow):
     def _on_bph_changed(self, index: int) -> None:
         selected_bph: Optional[int] = self._combo_bph.itemData(index)
         self._engine.set_bph_override(selected_bph)
-        self._clear_tape_buffers()
+        self._on_clear_clicked()
 
     def _on_lift_angle_changed(self, value: float) -> None:
         self._engine.set_lift_angle(value)
         self._lbl_lift.setText(f"Lift Angle: {value:.1f}°")
 
     def _on_clear_clicked(self) -> None:
-        self._detector.reset()
-        self._engine.reset()
+        """Resets DSP and horological states thread-safely and clears the entire display."""
+        self._active_epoch = self._on_reset_callback()
         self._clear_tape_buffers()
         self._lbl_rate.setText("Rate: --- s/d")
         self._lbl_amplitude.setText("Amplitude: ---°")
         self._lbl_beat_error.setText("Beat Error: -.- ms")
+        mode_str = "Auto" if self._combo_bph.currentData() is None else "Manual"
+        self._lbl_bph.setText(f"Beat Rate: ----- ({mode_str})")
+        self._lbl_snr.setText("Acoustic SNR: --.- dB")
 
     def _clear_tape_buffers(self) -> None:
+        """Clears the dot-matrix scatter plot, scope waveform, and resets axis range."""
         self._even_x.clear()
         self._even_y.clear()
         self._odd_x.clear()
         self._odd_y.clear()
         self._plot_x_cursor = 0
-        self._even_scatter.clear()
-        self._odd_scatter.clear()
+
+        self._even_scatter.setData([], [])
+        self._odd_scatter.setData([], [])
+        self._scope_curve.setData([], [])
+        self._tape_plot.setXRange(0, 100, padding=0)
