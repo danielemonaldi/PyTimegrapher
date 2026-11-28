@@ -27,6 +27,7 @@ class TimegrapherMainWindow(QtWidgets.QMainWindow):
         horology_engine: IHorologyEngine,
         telemetry_bridge: TelemetryBridge,
         on_reset: Callable[[], int],
+        on_toggle_running: Callable[[bool], bool],
     ) -> None:
         """Initializes the PyTimegrapher UI.
 
@@ -36,6 +37,7 @@ class TimegrapherMainWindow(QtWidgets.QMainWindow):
             horology_engine: Injected horological business logic engine.
             telemetry_bridge: Qt signal bridge for thread-safe UI updates.
             on_reset: Thread-safe reset callback returning the new active epoch ID.
+            on_toggle_running: Callback to start/stop audio capture, returning actual state.
         """
         super().__init__()
         self._ui_cfg = ui_cfg
@@ -43,7 +45,9 @@ class TimegrapherMainWindow(QtWidgets.QMainWindow):
         self._engine = horology_engine
         self._bridge = telemetry_bridge
         self._on_reset_callback = on_reset
+        self._on_toggle_running = on_toggle_running
         self._active_epoch: int = 0
+        self._is_running: bool = False
 
         self._even_x: Deque[float] = deque(maxlen=ui_cfg.max_tape_points)
         self._even_y: Deque[float] = deque(maxlen=ui_cfg.max_tape_points)
@@ -104,6 +108,16 @@ class TimegrapherMainWindow(QtWidgets.QMainWindow):
             }
             QPushButton:hover {
                 background-color: #3B4352;
+            }
+            QPushButton#ToggleRunButton[running="true"] {
+                background-color: #B86B11;
+                font-weight: bold;
+                min-width: 90px;
+            }
+            QPushButton#ToggleRunButton[running="false"] {
+                background-color: #1F7A3E;
+                font-weight: bold;
+                min-width: 90px;
             }
             QPushButton#ClearButton {
                 background-color: #8B2635;
@@ -226,6 +240,10 @@ class TimegrapherMainWindow(QtWidgets.QMainWindow):
         self._spin_lift.setDecimals(1)
         self._spin_lift.setValue(self._horology_cfg.default_lift_angle_deg)
 
+        self._btn_toggle_run = QtWidgets.QPushButton("START")
+        self._btn_toggle_run.setObjectName("ToggleRunButton")
+        self._btn_toggle_run.setProperty("running", "false")
+
         self._btn_clear = QtWidgets.QPushButton("CLEAR TRACE / RESET")
         self._btn_clear.setObjectName("ClearButton")
 
@@ -234,6 +252,7 @@ class TimegrapherMainWindow(QtWidgets.QMainWindow):
         controls_layout.addWidget(lbl_lift_ctrl)
         controls_layout.addWidget(self._spin_lift)
         controls_layout.addStretch(1)
+        controls_layout.addWidget(self._btn_toggle_run)
         controls_layout.addWidget(self._btn_clear)
 
         main_layout.addWidget(controls_group)
@@ -242,13 +261,21 @@ class TimegrapherMainWindow(QtWidgets.QMainWindow):
         self._bridge.beat_detected.connect(self._on_beat_detected)
         self._combo_bph.currentIndexChanged.connect(self._on_bph_changed)
         self._spin_lift.valueChanged.connect(self._on_lift_angle_changed)
+        self._btn_toggle_run.clicked.connect(self._on_toggle_run_clicked)
         self._btn_clear.clicked.connect(self._on_clear_clicked)
+
+    def set_running_state(self, is_running: bool) -> None:
+        """Synchronizes the Start/Stop button appearance with the actual stream state."""
+        self._is_running = is_running
+        self._btn_toggle_run.setText("STOP" if is_running else "START")
+        self._btn_toggle_run.setProperty("running", "true" if is_running else "false")
+        self._btn_toggle_run.style().unpolish(self._btn_toggle_run)
+        self._btn_toggle_run.style().polish(self._btn_toggle_run)
 
     @QtCore.pyqtSlot(object, object, int)
     def _on_beat_detected(
         self, event: EscapementBeatEvent, metrics: TimegrapherMetrics, epoch: int
     ) -> None:
-        # Discard stale queued beats emitted before the latest reset
         if epoch != self._active_epoch:
             return
 
@@ -310,8 +337,12 @@ class TimegrapherMainWindow(QtWidgets.QMainWindow):
         self._engine.set_lift_angle(value)
         self._lbl_lift.setText(f"Lift Angle: {value:.1f}°")
 
+    def _on_toggle_run_clicked(self) -> None:
+        target_state = not self._is_running
+        actual_state = self._on_toggle_running(target_state)
+        self.set_running_state(actual_state)
+
     def _on_clear_clicked(self) -> None:
-        """Resets DSP and horological states thread-safely and clears the entire display."""
         self._active_epoch = self._on_reset_callback()
         self._clear_tape_buffers()
         self._lbl_rate.setText("Rate: --- s/d")
@@ -322,7 +353,6 @@ class TimegrapherMainWindow(QtWidgets.QMainWindow):
         self._lbl_snr.setText("Acoustic SNR: --.- dB")
 
     def _clear_tape_buffers(self) -> None:
-        """Clears the dot-matrix scatter plot, scope waveform, and resets axis range."""
         self._even_x.clear()
         self._even_y.clear()
         self._odd_x.clear()

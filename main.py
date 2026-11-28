@@ -72,24 +72,34 @@ def main() -> int:
     audio_streamer = SoundDeviceAudioStreamer(config=audio_cfg)
     audio_streamer.subscribe(coordinator.on_audio_chunk)
 
+    def handle_toggle_running(should_run: bool) -> bool:
+        """Starts or stops the 96 kHz audio streamer safely."""
+        if should_run:
+            try:
+                audio_streamer.start()
+                return True
+            except Exception as exc:
+                QtWidgets.QMessageBox.critical(
+                    window,
+                    "Audio Hardware Error",
+                    f"Failed to start 96 kHz microphone stream:\n{exc}\n\n"
+                    "Verify that your audio interface supports 96,000 Hz input.",
+                )
+                return False
+        else:
+            audio_streamer.stop()
+            return False
+
     window = TimegrapherMainWindow(
         ui_cfg=ui_cfg,
         horology_cfg=horology_cfg,
         horology_engine=horology_engine,
         telemetry_bridge=telemetry_bridge,
         on_reset=coordinator.request_reset,
+        on_toggle_running=handle_toggle_running,
     )
+    window.set_running_state(False)
     window.show()
-
-    try:
-        audio_streamer.start()
-    except Exception as exc:
-        QtWidgets.QMessageBox.critical(
-            window,
-            "Audio Hardware Error",
-            f"Failed to initialize 96 kHz microphone stream:\n{exc}\n\n"
-            "Verify that your audio interface supports 96,000 Hz input.",
-        )
 
     exit_code = app.exec_()
     audio_streamer.stop()
