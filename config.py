@@ -24,9 +24,9 @@ class DSPConfig:
     envelope_lowpass_hz: float = 1200.0
     threshold_sigma_multiplier: float = 4.2
     min_beat_holdoff_sec: float = 0.065  # Supports up to 43,200 BPH (~83.3 ms period)
-    impulse_window_ms: float = 6.5  # Lookahead window for Unlock -> Impulse -> Drop
-    min_lift_time_ms: float = 0.75  # Minimum valid physical lift duration
-    max_lift_time_ms: float = 5.20  # Maximum valid physical lift duration
+    impulse_window_ms: float = 20.0  # Lookahead window for Unlock -> Impulse -> Drop
+    min_lift_time_ms: float = 2.5  # Minimum valid physical lift duration
+    max_lift_time_ms: float = 18.0  # Maximum valid physical lift duration
 
 
 @dataclass(frozen=True)
