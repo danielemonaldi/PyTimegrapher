@@ -1,9 +1,10 @@
 """PyQt5 + PyQtGraph visual interface for PyTimegrapher."""
 
 from collections import deque
+from pathlib import Path
 from typing import Callable, Deque, Optional
 import numpy as np
-from PyQt5 import QtCore, QtWidgets
+from PyQt5 import QtCore, QtGui, QtWidgets
 import pyqtgraph as pg
 
 from config import HorologyConfig, UIConfig
@@ -62,6 +63,11 @@ class TimegrapherMainWindow(QtWidgets.QMainWindow):
     def _setup_window(self) -> None:
         self.setWindowTitle(self._ui_cfg.window_title)
         self.resize(self._ui_cfg.window_width, self._ui_cfg.window_height)
+
+        icon_file = Path(self._ui_cfg.icon_path)
+        if icon_file.exists():
+            self.setWindowIcon(QtGui.QIcon(str(icon_file)))
+
         self.setStyleSheet(
             """
             QMainWindow {
@@ -325,7 +331,7 @@ class TimegrapherMainWindow(QtWidgets.QMainWindow):
 
         snippet = event.waveform_snippet
         if snippet.size > 0:
-            time_axis_ms = np.linspace(0.0, 6.5, snippet.size)
+            time_axis_ms = np.linspace(0.0, 20.0, snippet.size)
             self._scope_curve.setData(time_axis_ms, snippet)
 
     def _on_bph_changed(self, index: int) -> None:

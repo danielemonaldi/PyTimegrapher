@@ -59,7 +59,8 @@ class HorologyConfig:
 class UIConfig:
     """Visual styling and refresh configuration for the PyTimegrapher interface."""
 
-    window_title: str = "PyTimegrapher - Precision Digital Timegrapher"
+    window_title: str = "PyTimegrapher"
+    icon_path: str = "assets/icon.svg"
     window_width: int = 1120
     window_height: int = 720
     refresh_rate_hz: int = 60
