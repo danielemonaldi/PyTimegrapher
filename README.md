@@ -1,9 +1,15 @@
-# PyTimegrapher
+<div align="center">
 
-![Python](https://img.shields.io/badge/Python-3.10%2B-blue?logo=python&logoColor=white)
-![PyQt5](https://img.shields.io/badge/GUI-PyQt5%20%2B%20PyQtGraph-green)
-![DSP](https://img.shields.io/badge/DSP-96kHz%20Real--Time-orange)
-![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)
+  <img src="assets/icon.svg" width="120" alt="PyTimegrapher icon">
+
+  # *PyTimegrapher*
+
+  ![Python](https://img.shields.io/badge/Python-3.10%2B-blue?logo=python&logoColor=white)
+  ![PyQt5](https://img.shields.io/badge/GUI-PyQt5%20%2B%20PyQtGraph-green)
+  ![DSP](https://img.shields.io/badge/DSP-96kHz%20Real--Time-orange)
+  ![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)
+
+</div>
 
 **PyTimegrapher** is a real-time acoustic timegrapher for mechanical watches written in Python. Using a standard or piezoelectric contact microphone sampled at 96 kHz, it isolates the escapement's acoustic signature to compute daily **Rate**, **Beat Error**, **Amplitude**, and **Beat Rate (BPH)** with sub-millisecond precision.
 
