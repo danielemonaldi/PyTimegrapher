@@ -30,16 +30,6 @@ class TimegrapherMainWindow(QtWidgets.QMainWindow):
         on_reset: Callable[[], int],
         on_toggle_running: Callable[[bool], bool],
     ) -> None:
-        """Initializes the PyTimegrapher UI.
-
-        Args:
-            ui_cfg: UI styling and geometry configuration.
-            horology_cfg: Horological configuration constants.
-            horology_engine: Injected horological business logic engine.
-            telemetry_bridge: Qt signal bridge for thread-safe UI updates.
-            on_reset: Thread-safe reset callback returning the new active epoch ID.
-            on_toggle_running: Callback to start/stop audio capture, returning actual state.
-        """
         super().__init__()
         self._ui_cfg = ui_cfg
         self._horology_cfg = horology_cfg
@@ -287,7 +277,7 @@ class TimegrapherMainWindow(QtWidgets.QMainWindow):
 
         if metrics.rate_s_per_day is not None:
             sign = "+" if metrics.rate_s_per_day >= 0 else ""
-            self._lbl_rate.setText(f"Rate: {sign}{metrics.rate_s_per_day:.0f} s/d")
+            self._lbl_rate.setText(f"Rate: {sign}{metrics.rate_s_per_day:.1f} s/d")
         else:
             self._lbl_rate.setText("Rate: --- s/d")
 
@@ -331,7 +321,7 @@ class TimegrapherMainWindow(QtWidgets.QMainWindow):
 
         snippet = event.waveform_snippet
         if snippet.size > 0:
-            time_axis_ms = np.linspace(0.0, 20.0, snippet.size)
+            time_axis_ms = np.linspace(0.0, 26.0, snippet.size)
             self._scope_curve.setData(time_axis_ms, snippet)
 
     def _on_bph_changed(self, index: int) -> None:

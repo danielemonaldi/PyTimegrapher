@@ -8,8 +8,8 @@ from typing import Tuple
 class AudioConfig:
     """Configuration parameters for high-precision audio acquisition."""
 
-    sample_rate: int = 96000
-    block_size: int = 4096
+    sample_rate: int = 48000  # Native USB audio rate (avoids OS resampling jitter)
+    block_size: int = 2048  # ~42.6 ms latency per block at 48 kHz
     channels: int = 1
     dtype: str = "float32"
 
@@ -18,19 +18,19 @@ class AudioConfig:
 class DSPConfig:
     """Configuration parameters for digital signal processing and impulse detection."""
 
-    bandpass_low_hz: float = 2200.0
-    bandpass_high_hz: float = 6500.0
+    bandpass_low_hz: float = 1200.0  # Rejects 50/60 Hz hum, voice, and desk vibrations
+    bandpass_high_hz: float = 7000.0  # Clean mechanical escapement band for USB piezo mics
     filter_order: int = 4
-    envelope_lowpass_hz: float = 1200.0
-    threshold_sigma_multiplier: float = 4.2
-    min_beat_holdoff_sec: float = 0.065  # Supports up to 43,200 BPH (~83.3 ms period)
-    pre_trigger_ms: float = 2.0  # Margin before coarse trigger for alignment
-    impulse_window_ms: float = 20.0  # Lookahead window for Unlock -> Impulse -> Drop
-    max_correlation_lag_ms: float = 3.0  # Max allowed sub-sample alignment shift
-    template_ema_alpha: float = 0.08  # Coherent stacking smoothing factor (~12-25 beats)
-    min_stack_beats_for_amplitude: int = 4  # Minimum stacked beats before resolving lift time
-    min_lift_time_ms: float = 2.5  # Minimum valid physical lift duration
-    max_lift_time_ms: float = 18.0  # Maximum valid physical lift duration
+    envelope_lowpass_hz: float = 1400.0
+    threshold_sigma_multiplier: float = 4.0
+    min_beat_holdoff_sec: float = 0.065
+    pre_trigger_ms: float = 6.0  # Pre-onset margin inside the smooth timing template
+    impulse_window_ms: float = 20.0  # Post-onset duration of the smooth timing template
+    max_correlation_lag_ms: float = 10.0  # Synchronous search window (+/- 10 ms around predicted beat)
+    template_ema_alpha: float = 0.08
+    min_stack_beats_for_amplitude: int = 4
+    min_lift_time_ms: float = 3.0
+    max_lift_time_ms: float = 22.0
 
 
 @dataclass(frozen=True)
@@ -51,9 +51,9 @@ class HorologyConfig:
     default_lift_angle_deg: float = 52.0
     min_lift_angle_deg: float = 30.0
     max_lift_angle_deg: float = 70.0
-    regression_window_beats: int = 120  # Must be even; ~15s at 28,800 BPH for high Rate stability
+    regression_window_beats: int = 160  # Must be even; ~20-26s integration for sub-0.5 s/d stability
     bph_detection_min_beats: int = 8
-    bph_lock_tolerance_ratio: float = 0.065  # 6.5% tolerance for BPH auto-locking
+    bph_lock_tolerance_ratio: float = 0.065
     min_valid_amplitude_deg: float = 90.0
     max_valid_amplitude_deg: float = 355.0
     seconds_per_day: float = 86400.0
